@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Mô phỏng hệ Mặt Trời</title>
+<meta name="claude:search" content="Mô phỏng hệ Mặt Trời tương tác: tám hành tinh quay quanh Mặt Trời, chỉnh tốc độ, phóng to, thu nhỏ và bấm vào từng thiên thể để xem số liệu. Nền vũ trụ tối, dùng cho dạy và học.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a1230;--panel:#131d45;--ink:#eef1ff;--muted:#a7b0d6;--line:#2b3870;--accent:#ffc247;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html{height:100%;margin:0}body{height:100%;margin:0;overflow:hidden}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:15px/1.5 "Be Vietnam Pro",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+h1{font-size:1.15rem;margin:0;margin-right:auto}
+button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 12px;cursor:pointer}
+button[aria-pressed=true]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+label{display:flex;gap:6px;align-items:center}
+input{accent-color:var(--accent)}
+main{flex:1 1 0;display:flex;min-height:0;min-width:0}
+#view{flex:1 1 0;position:relative;min-width:0;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
+aside{width:280px;overflow:auto;padding:14px;background:var(--panel)}
+aside[hidden]{display:none}
+h2{margin:0 0 4px;font-size:1.4rem}
+dl{margin:10px 0}dt{color:var(--muted);font-size:.85rem}dd{margin:0 0 8px;font-weight:600}
+nav{display:flex;flex-wrap:wrap;gap:6px}
+p{color:var(--muted);margin:8px 0}
+@media(max-width:700px),(max-height:500px){header{gap:6px;padding:6px 8px;font-size:12px}h1{display:none}button{padding:5px 8px}#speed{width:110px}aside{padding:10px;font-size:13px}h2{font-size:1.15rem}}
+@media(max-width:700px) and (orientation:portrait){main{flex-direction:column}aside{width:auto;flex:0 0 auto;max-height:45%}}
+@media(max-height:500px) and (orientation:landscape){aside{width:220px}}
+body.pc header{font-size:17px;gap:10px 16px;padding:12px 18px}
+body.pc h1{display:block;width:auto;font-size:1.5rem}
+body.pc button{padding:7px 16px}
+body.pc #speed{width:180px}
+body.pc main{flex-direction:row}
+body.pc aside{width:340px;flex:0 0 auto;max-height:none;font-size:17px;padding:18px}
+body.pc h2{font-size:1.6rem}
+</style>
+</head>
+<body>
+<header>
+<h1>Hệ Mặt Trời</h1>
+<button id="play">Tạm dừng</button>
+<label>Tốc độ <input id="speed" type="range" min="1" max="200" value="15"></label>
+<span id="rate"></span>
+<button id="out" aria-label="Thu nhỏ">−</button><button id="in" aria-label="Phóng to">+</button>
+<button id="names" aria-pressed="true">Tên</button>
+<button id="orbits" aria-pressed="true">Quỹ đạo</button>
+<button id="panel" aria-pressed="false">Thông tin</button>
+<button id="pc" aria-pressed="false">Xem trên máy tính</button>
+<button id="full">Toàn màn hình</button>
+</header>
+<main>
+<div id="view"><canvas id="c" aria-label="Mô phỏng các hành tinh quay quanh Mặt Trời"></canvas></div>
+<aside hidden><div id="info" aria-live="polite"></div><nav id="list"></nav><p id="days"></p><p>Kích thước và khoảng cách đã được thu phóng cho dễ nhìn, không đúng tỉ lệ thật. Quỹ đạo được vẽ tròn để dễ quan sát (thực tế là elip gần tròn), vị trí ban đầu không ứng với ngày thực.</p></aside>
+</main>
+<script>
+// tên, màu, bán kính vẽ, bán kính quỹ đạo vẽ, chu kì (ngày), khoảng cách, đường kính, nhiệt độ, vệ tinh, mô tả
+const B=[
+["Mặt Trời","#ffc247",22,0,0,"—","1 392 700 km","khoảng 5 500 °C (bề mặt)","—","Ngôi sao ở trung tâm, chiếm khoảng 99,86% khối lượng toàn hệ."],
+["Thủy tinh","#b9b3ad",4,45,88,"0,39 AU","4 879 km","−180 đến 430 °C","0","Hành tinh nhỏ nhất và gần Mặt Trời nhất."],
+["Kim tinh","#e8c48a",7,68,224.7,"0,72 AU","12 104 km","khoảng 465 °C","0","Hành tinh nóng nhất do hiệu ứng nhà kính mạnh."],
+["Trái Đất","#4aa3ff",7.5,94,365.25,"1 AU","12 742 km","trung bình 15 °C","1","Hành tinh duy nhất đã biết có sự sống."],
+["Hỏa tinh","#e0643c",5.5,120,687,"1,52 AU","6 779 km","trung bình −60 °C","2","Hành tinh đỏ, có núi lửa Olympus Mons khổng lồ."],
+["Mộc tinh","#d9a878",16,162,4333,"5,2 AU","139 820 km","khoảng −110 °C","hơn 90","Hành tinh lớn nhất, nổi tiếng với Vết Đỏ Lớn."],
+["Thổ tinh","#ead9a0",13.5,208,10759,"9,5 AU","116 460 km","khoảng −140 °C","hơn 270","Có hệ vành đai rộng và sáng."],
+["Thiên Vương tinh","#8fe0e0",10,250,30687,"19,2 AU","50 724 km","khoảng −195 °C","hơn 25","Trục quay nghiêng gần 98°, như nằm ngang."],
+["Hải Vương tinh","#5b7cff",10,288,60190,"30 AU","49 244 km","khoảng −200 °C","16","Xa Mặt Trời nhất, có gió rất mạnh."]];
+const $=id=>document.getElementById(id),cv=$("c"),g=cv.getContext("2d");
+let t=0,run=!matchMedia("(prefers-reduced-motion: reduce)").matches,zoom=1,sel=3,names=true,orbits=true,pc=false,W,H,k,pos=[],last;
+const stars=Array.from({length:160},()=>[Math.random(),Math.random(),Math.random()*1.3+.3]);
+function pick(i){sel=i;const b=B[i];
+$("info").innerHTML=`<h2>${b[0]}</h2><p>${b[9]}</p><dl>${[["Khoảng cách đến Mặt Trời",b[5]],["Chu kì quay quanh Mặt Trời",b[4]?b[4].toLocaleString("vi-VN")+" ngày":"—"],["Đường kính",b[6]],["Nhiệt độ",b[7]],["Số vệ tinh tự nhiên",b[8]]].map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join("")}</dl>`;
+[...$("list").children].forEach((e,j)=>e.setAttribute("aria-pressed",j==i))}
+B.forEach((b,i)=>{const e=document.createElement("button");e.textContent=b[0];e.onclick=()=>pick(i);$("list").append(e)});
+function dot(x,y,r,c){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+function draw(now){
+const dt=Math.min((now-(last||now))/1000,.1);last=now;if(run)t+=dt*$("speed").value;
+const d=devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;
+if(cv.width!=Math.round(W*d)||cv.height!=Math.round(H*d)){cv.width=W*d;cv.height=H*d}
+g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);
+stars.forEach(s=>dot(s[0]*W,s[1]*H,s[2]*.7,"#7f8cc4"));
+k=Math.max(Math.min(W/2-16,H/2-24),40)/290*zoom;const kx=k,ky=k;const s=Math.max(Math.min(k,pc?1.9:1.4),.55),cx=W/2,cy=H/2;
+pos=B.map((b,i)=>{const a=i*2.4+(b[4]?t/b[4]*2*Math.PI:0);return[cx+b[3]*kx*Math.cos(a),cy-b[3]*ky*Math.sin(a),b[2]*s]});
+if(orbits){g.strokeStyle="#2b3870";g.lineWidth=1;B.slice(1).forEach(b=>{g.beginPath();g.ellipse(cx,cy,b[3]*kx,b[3]*ky,0,0,7);g.stroke()})}
+B.forEach((b,i)=>{const[x,y,r]=pos[i];
+if(!i){g.shadowColor=b[1];g.shadowBlur=35}
+dot(x,y,r,b[1]);g.shadowBlur=0;
+if(i==6){g.strokeStyle="#cbb98a";g.lineWidth=2.5*s;g.beginPath();g.ellipse(x,y,r*1.9,r*.6,-.35,0,7);g.stroke()}
+if(i==3){const a=t/27.3*2*Math.PI;dot(x+Math.cos(a)*r*2,y-Math.sin(a)*r*2,2*s,"#ccc")}
+if(i==sel){g.strokeStyle="#ffc247";g.lineWidth=1.5;g.beginPath();g.arc(x,y,r+6,0,7);g.stroke()}
+if(names){g.fillStyle="#eef1ff";g.font=(pc?16:12)+"px 'Be Vietnam Pro',sans-serif";g.textAlign="center";const m=g.measureText(b[0]).width/2+2;g.fillText(b[0],Math.max(m,Math.min(W-m,x)),y+r+(pc?18:14))}});
+$("days").textContent="Thời gian mô phỏng: "+Math.floor(t).toLocaleString("vi-VN")+" ngày ("+(t/365.25).toFixed(1).replace(".",",")+" năm)";
+$("rate").textContent=$("speed").value+" ngày/giây";
+requestAnimationFrame(draw)}
+const label=()=>$("play").textContent=run?"Tạm dừng":"Chạy";
+$("play").onclick=()=>{run=!run;label()};
+const z=f=>zoom=Math.max(.5,Math.min(5,zoom*f));
+$("in").onclick=()=>z(1.25);$("out").onclick=()=>z(.8);
+cv.addEventListener("wheel",e=>{e.preventDefault();z(e.deltaY<0?1.1:.9)},{passive:false});
+$("names").onclick=e=>{names=!names;e.target.setAttribute("aria-pressed",names)};
+$("orbits").onclick=e=>{orbits=!orbits;e.target.setAttribute("aria-pressed",orbits)};
+const fingers=new Map();let gap=0;
+const dist=()=>{const[a,b]=[...fingers.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+cv.onpointerdown=e=>{fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(fingers.size>1){gap=dist();return}
+let best=-1,m=1e9;const pad=e.pointerType==="touch"?20:14;pos.forEach((p,i)=>{const q=Math.hypot(e.offsetX-p[0],e.offsetY-p[1]);if(q<p[2]+pad&&q<m){m=q;best=i}});if(best>=0){pick(best);show(true)}};
+cv.onpointermove=e=>{if(!fingers.has(e.pointerId))return;fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(fingers.size==2){const d=dist();if(gap)z(d/gap);gap=d}};
+cv.onpointerup=cv.onpointercancel=cv.onpointerleave=e=>{fingers.delete(e.pointerId);gap=0};
+function show(v){document.querySelector("aside").hidden=!v;$("panel").setAttribute("aria-pressed",v)}
+$("pc").onclick=()=>{pc=!pc;zoom=1;document.body.classList.toggle("pc",pc);$("pc").setAttribute("aria-pressed",pc);show(pc)};
+$("panel").onclick=()=>show(document.querySelector("aside").hidden);
+$("full").onclick=()=>{const no=()=>$("full").textContent="Hãy nhấn phím F11";if(document.fullscreenElement)document.exitFullscreen();else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(no);else no()};
+if(!document.documentElement.requestFullscreen&&matchMedia("(pointer:coarse)").matches)$("full").hidden=true;
+label();pick(3);requestAnimationFrame(draw);
+</script>
+</body>
+</html>
